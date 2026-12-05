@@ -134,16 +134,38 @@ int main(){
         }
         else if (cmd == 0x30)
         {
-            printf(">> 02\n");
-            uint8_t frame[8];
-            creat_frame(frame,{},0x02,0,seq++);
-            sendFrame(fd,frame,8);
+            printf(">> 30 >> 进入底片模式\n"); 
+            printf("N=");
+            uint8_t n = 0;
+            scanf("%d",&n);
+            uint8_t input[1+9*n];
+            memcpy(input,&n,1);
+            for (uint16_t i=0;i<n;i++){
+                uint16_t id = i+1;
+                printf("\n样本:%d",id);
+                memcpy(input+1+9*i,&id,2);
+                uint8_t tongdao;
+                printf("\n通道号:");
+                scanf("%d",&tongdao);
+                memcpy(input+3+9*i,&tongdao,1);
+                _Float32 cejiao ;
+                printf("\n实测角:");
+                scanf("%f",&cejiao);
+                memcpy(input+4+9*i,&cejiao,4);
+                uint16_t light;
+                printf("\n实测光强:");
+                scanf("%d",&light);
+                memcpy(input+8+9*i,&light,2);
+            }
+            uint8_t frame[8+1+9*n];
+            creat_frame(frame,input,1+9*n,0x30,seq++);
+            sendFrame(fd,frame,8+1+9*n);
         }
         else if (cmd == 0x40)
         {
             printf(">> 02\n");
             uint8_t frame[8];
-            creat_frame(frame,nullptr,0x02,0,seq++);
+            creat_frame(frame,nullptr,0,0x40,seq++);
             sendFrame(fd,frame,8);
         }
         else{printf("sth wrong\n");}
