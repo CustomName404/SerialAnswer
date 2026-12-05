@@ -73,7 +73,7 @@ void creat_frame(uint8_t* frame,const void* data,int len = 0,uint8_t cmd = 0x00,
         frame[p++] = 0x00;
     }
     uint8_t ch[2];
-    check(frame,2+1+1+1+1+(data==nullptr?0:len),ch);
+    check(frame,p,ch);
     frame[p++] = ch[0];
     frame[p++] = ch[1];
 
@@ -93,8 +93,8 @@ void sendFrame(int fd,uint8_t* frame,int len){
 
 int main(){
     
-    int fd = open("/dev/pts/0",O_RDWR,O_NOCTTY,O_NDELAY);
-    uint8_t seq = 0x00;
+    int fd = open("/dev/pts/2",O_RDWR,O_NOCTTY,O_NDELAY);
+    int seq = 0;
     init_device(fd);
     
     while (1){
@@ -141,8 +141,9 @@ int main(){
             uint8_t input[1+9*n];
             memcpy(input,&n,1);
             for (uint16_t i=0;i<n;i++){
-                uint16_t id = i+1;
-                printf("\n样本:%d",id);
+                uint16_t id ;
+                printf("\n样本:");
+                scanf("%d",&id);
                 memcpy(input+1+9*i,&id,2);
                 uint8_t tongdao;
                 printf("\n通道号:");
