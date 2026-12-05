@@ -3,6 +3,8 @@
 #include<stdint.h>
 #include <fcntl.h>
 #include <unistd.h>
+#include <string.h>
+
 
 uint8_t Head0 = 0xA5;
 uint8_t Head1 = 0x5A;
@@ -26,7 +28,7 @@ void init_device(int fd,speed_t botelv = B115200){
     Ter.c_cflag |= CREAD | CLOCAL;
 
     Ter.c_cc[VMIN] = 0;
-    Ter.c_cc[VTIME] = 10;
+    Ter.c_cc[VTIME] = 50;
 
     tcsetattr(fd,TCSANOW,&Ter);
 }
@@ -51,7 +53,7 @@ void check(uint8_t* frame,size_t len,uint8_t* re){
 
 }
 
-uint8_t* creat_frame(uint8_t* frame,const uint8_t* data = {},uint8_t len = 0x00,uint8_t cmd = 0x00,uint8_t seq = 0x00){
+void creat_frame(uint8_t* frame,const void* data,int len = 0,uint8_t cmd = 0x00,uint8_t seq = 0x00){
     
     
     size_t p = 0;
@@ -61,30 +63,104 @@ uint8_t* creat_frame(uint8_t* frame,const uint8_t* data = {},uint8_t len = 0x00,
     frame[p++] = VER;
     frame[p++] = cmd;
     frame[p++] = seq;
-    frame[p++] = len;
-    if (len>0){
-        for (int i = 0;i<len;i++){
-            frame[p++] = data[i];
-        }
-    }
     
+    if (data != nullptr){
+        frame[p++] = len;
+        memcpy(frame+p,data,len);
+        p+= len;
+    }
+    else{
+        frame[p++] = 0x00;
+    }
     uint8_t ch[2];
-    check(frame,2+1+1+1+1+len,ch);
+    check(frame,2+1+1+1+1+(data==nullptr?0:len),ch);
     frame[p++] = ch[0];
     frame[p++] = ch[1];
 
     
 }
 
+void sendFrame(int fd,uint8_t* frame,int len){
+    ssize_t written = 0;
+    
+    while (written<len)
+    {
+        
+        written += write(fd,frame+written,len-written);
+    }
+}
+
+
 int main(){
     
-    int fd = open("/dev/pts/2",O_RDWR,O_NOCTTY,O_NDELAY);
+    int fd = open("/dev/pts/0",O_RDWR,O_NOCTTY,O_NDELAY);
+    uint8_t seq = 0x00;
     init_device(fd);
-    uint8_t frame[2+1+1+1+1+4+2];
-    uint8_t dat[4] = {0x00,0x00,0xB4,0x42};
-    creat_frame(frame,dat,4,0x20,0x29);
-    for (int i = 0;i<12;i++){
-        printf("%X\n",frame[i]);
+    
+    while (1){
+        
+        
+        int cmd = 0;
+        scanf("%d",&cmd);
+        
+        if (cmd == 0x00){break;}
+        if (cmd == 0x01){
+            printf(">> 01\n");
+            uint8_t frame[8];
+            creat_frame(frame,nullptr,0,0x01,seq++);
+            sendFrame(fd,frame,8);
+        }
+        else if (cmd == 0x02){
+            printf(">> 02\n");
+            uint8_t frame[8];
+            creat_frame(frame,nullptr,0,0x02,seq++);
+            sendFrame(fd,frame,8);
+        }
+        else if (cmd == 0x03)
+        {
+            printf(">> 02\n");
+            uint8_t frame[8];
+            creat_frame(frame,nullptr,0,0x03,seq++);
+            sendFrame(fd,frame,8);
+        }
+        else if (cmd == 0x20)
+        {
+            printf(">> 20\n");
+            _Float32 jiaodu;
+            scanf("%f",&jiaodu); 
+            uint8_t frame[12];
+            creat_frame(frame,&jiaodu,4,0x20,seq++);
+            sendFrame(fd,frame,12);
+        }
+        else if (cmd == 0x30)
+        {
+            printf(">> 02\n");
+            uint8_t frame[8];
+            creat_frame(frame,{},0x02,0,seq++);
+            sendFrame(fd,frame,8);
+        }
+        else if (cmd == 0x40)
+        {
+            printf(">> 02\n");
+            uint8_t frame[8];
+            creat_frame(frame,nullptr,0x02,0,seq++);
+            sendFrame(fd,frame,8);
+        }
+        else{printf("sth wrong\n");}
+        uint8_t get[1024];
+        int mark = -1;
+        read(fd,get,sizeof(get));
+        for (int i = 0; i< 1024;i++){
+            if (get[i]==Head0){mark = i;}
+        }
+        for (int i = 0; i< 1024;i++){
+            if ((get[i] == Head1 ) && (i == mark+1) && (get[mark+4] == seq-1)){
+                for (int j = 0;j<8+get[mark+5];j++){
+                    printf("%0.2X",get[j]);
+                }
+            }
+        }
+        printf("\n");
     }
     
     close(fd);
